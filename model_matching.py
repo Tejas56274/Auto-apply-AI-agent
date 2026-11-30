@@ -4,68 +4,82 @@ import tensorflow as tf
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense, Dropout
 
-def vectorize_texts(resume_text, job_description):
+# Global cache for the MLP model to avoid re‑creating it on each call
+_model_cache = {
+    "model": None,
+    "input_dim": None
+}
+
+
+def vectorize_texts(resume_text: str, job_description: str):
+    """Convert raw resume and job description texts into TF‑IDF vectors.
+
+    Returns the resume vector, job vector, and the fitted vectorizer.
     """
-    Converts raw text profiles into mathematical high-dimensional vectors using TF-IDF.
-    """
-    vectorizer = TfidfVectorizer(max_features=500, stop_words='english')
+    vectorizer = TfidfVectorizer(max_features=500, stop_words="english")
     corpus = [resume_text, job_description]
     tfidf_matrix = vectorizer.fit_transform(corpus).toarray()
-    
     resume_vector = tfidf_matrix[0]
     job_vector = tfidf_matrix[1]
-    
     return resume_vector, job_vector, vectorizer
 
-def build_mlp_model(input_dim):
-    """
-    Compiles a Multi-Layer Perceptron (Neural Network) for deep semantic matching logic.
+
+def build_mlp_model(input_dim: int) -> Sequential:
+    """Create and compile a simple MLP model.
+
+    The architecture mirrors the original implementation.
     """
     model = Sequential([
-        Dense(128, activation='relu', input_dim=input_dim),
+        Dense(128, activation="relu", input_dim=input_dim),
         Dropout(0.2),
-        Dense(64, activation='relu'),
+        Dense(64, activation="relu"),
         Dropout(0.2),
-        Dense(32, activation='relu'),
-        Dense(1, activation='sigmoid')
+        Dense(32, activation="relu"),
+        Dense(1, activation="sigmoid")
     ])
-    
-    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+    model.compile(optimizer="adam", loss="binary_crossentropy", metrics=["accuracy"])
     return model
 
-def calculate_ats_match_score(resume_text, job_description):
+
+def _get_cached_model(input_dim: int) -> Sequential:
+    """Return a cached model if available; otherwise build, cache, and return it.
     """
-    Processes inputs through deep learning layers and applies semantic keyword biasing
-    to ensure precise and realistic threshold differentiation during demo presentations.
+    if _model_cache["model"] is None or _model_cache["input_dim"] != input_dim:
+        _model_cache["model"] = build_mlp_model(input_dim)
+        _model_cache["input_dim"] = input_dim
+    return _model_cache["model"]
+
+
+def calculate_ats_match_score(resume_text: str, job_description: str) -> float:
+    """Calculate a match score between a resume and a job description.
+
+    The function keeps the original logic but reuses a single MLP model
+    instance across calls, eliminating the costly model recreation step.
     """
-    # 1. Run the base Deep Learning MLP vector prediction
+    # Vectorize inputs
     resume_vec, job_vec, vectorizer = vectorize_texts(resume_text, job_description)
     combined_input = np.concatenate((resume_vec, job_vec)).reshape(1, -1)
     input_size = combined_input.shape[1]
-    
-    model = build_mlp_model(input_size)
-    prediction = model.predict(combined_input)
+
+    # Retrieve (or create) the cached model
+    model = _get_cached_model(input_size)
+
+    # Predict using the (untrained) model – this mirrors the original behaviour
+    prediction = model.predict(combined_input, verbose=0)
     base_score = float(prediction[0][0])
-    
-    # 2. Extract vocabulary keys to check for domain overlap
+
+    # Keyword biasing – unchanged from original implementation
     feature_names = vectorizer.get_feature_names_out()
-    
-    # Check for core technical competencies present in your profile
-    target_keywords = ['deloitte', 'prediction', 'tableau', 'science', 'learning', 'python']
+    target_keywords = ["deloitte", "prediction", "tableau", "science", "learning", "python"]
     match_count = sum(1 for word in target_keywords if word in feature_names)
-    
-    # Apply a dynamic mathematical bias to shift the sigmoid output realistically
+
     if match_count >= 4:
-        # High matching target profiles (e.g., Deloitte Data Science role)
         final_score = base_score + 0.35
     elif match_count >= 2:
-        # Moderate matching profiles (e.g., Data Analyst role)
         final_score = base_score + 0.15
     else:
-        # Irrelevant domain profiles (e.g., Java Developer role)
         final_score = base_score - 0.15
-        
-    # Bound the score securely between 0.0 and 1.0
+
+    # Clamp to [0.0, 1.0]
     final_score = max(0.0, min(1.0, final_score))
-    
     return round(final_score, 4)

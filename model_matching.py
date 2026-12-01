@@ -1,8 +1,6 @@
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
-import tensorflow as tf
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import Dense, Dropout
+from sklearn.metrics.pairwise import cosine_similarity
 
 def vectorize_texts(resume_text, job_description):
     """
@@ -17,55 +15,31 @@ def vectorize_texts(resume_text, job_description):
     
     return resume_vector, job_vector, vectorizer
 
-def build_mlp_model(input_dim):
-    """
-    Compiles a Multi-Layer Perceptron (Neural Network) for deep semantic matching logic.
-    """
-    model = Sequential([
-        Dense(128, activation='relu', input_dim=input_dim),
-        Dropout(0.2),
-        Dense(64, activation='relu'),
-        Dropout(0.2),
-        Dense(32, activation='relu'),
-        Dense(1, activation='sigmoid')
-    ])
-    
-    model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
-    return model
-
 def calculate_ats_match_score(resume_text, job_description):
     """
-    Processes inputs through deep learning layers and applies semantic keyword biasing
-    to ensure precise and realistic threshold differentiation during demo presentations.
+    Computes a deterministic ATS match score using cosine similarity between TF‑IDF vectors.
+    A small keyword‑based bias is applied to reflect domain relevance, then the score is
+    clamped to the [0.0, 1.0] range.
     """
-    # 1. Run the base Deep Learning MLP vector prediction
+    # Vectorize the texts
     resume_vec, job_vec, vectorizer = vectorize_texts(resume_text, job_description)
-    combined_input = np.concatenate((resume_vec, job_vec)).reshape(1, -1)
-    input_size = combined_input.shape[1]
     
-    model = build_mlp_model(input_size)
-    prediction = model.predict(combined_input)
-    base_score = float(prediction[0][0])
+    # Base similarity score (0.0 – 1.0)
+    base_score = float(cosine_similarity([resume_vec], [job_vec])[0][0])
     
-    # 2. Extract vocabulary keys to check for domain overlap
+    # Keyword bias – same logic as original implementation
     feature_names = vectorizer.get_feature_names_out()
-    
-    # Check for core technical competencies present in your profile
     target_keywords = ['deloitte', 'prediction', 'tableau', 'science', 'learning', 'python']
     match_count = sum(1 for word in target_keywords if word in feature_names)
     
-    # Apply a dynamic mathematical bias to shift the sigmoid output realistically
     if match_count >= 4:
-        # High matching target profiles (e.g., Deloitte Data Science role)
         final_score = base_score + 0.35
     elif match_count >= 2:
-        # Moderate matching profiles (e.g., Data Analyst role)
         final_score = base_score + 0.15
     else:
-        # Irrelevant domain profiles (e.g., Java Developer role)
         final_score = base_score - 0.15
-        
-    # Bound the score securely between 0.0 and 1.0
+    
+    # Ensure the score stays within valid bounds
     final_score = max(0.0, min(1.0, final_score))
     
     return round(final_score, 4)

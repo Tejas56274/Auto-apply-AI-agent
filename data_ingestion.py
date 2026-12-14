@@ -1,3 +1,4 @@
+import os
 import PyPDF2
 import requests
 
@@ -23,20 +24,24 @@ def fetch_live_jobs(query="Data Scientist in India", num_pages=1):
     """
     Fetches active job openings from JSearch V2 API with a mock fallback 
     mechanism to ensure uninterrupted demo presentation.
+    The RapidAPI key is read from the environment variable ``RAPIDAPI_KEY``.
+    If the variable is not set, the function will fall back to the mock job list.
     """
     url = "https://jsearch.p.rapidapi.com/search-v2"
     
     querystring = {
-        "query": query, 
-        "num_pages": str(num_pages), 
-        "country": "us", 
+        "query": query,
+        "num_pages": str(num_pages),
+        "country": "us",
         "date_posted": "all"
     }
     
+    # Retrieve the API key from the environment instead of hard‑coding it.
+    rapidapi_key = os.getenv("RAPIDAPI_KEY", "")
     headers = {
         "Content-Type": "application/json",
         "x-rapidapi-host": "jsearch.p.rapidapi.com",
-        "x-rapidapi-key": "12d6ada391mshe26b809a454445e7p1579d3jsn6b6a207220b9"
+        "x-rapidapi-key": rapidapi_key
     }
     
     try:
@@ -50,25 +55,25 @@ def fetch_live_jobs(query="Data Scientist in India", num_pages=1):
             return jobs_list
         else:
             print(f"⚠️ Live API Status {response.status_code}. Activating Secure Mock Job Directory for Demo...")
-            mock_jobs = [
-                {
-                    "job_title": "Data Science Intern",
-                    "employer_name": "Deloitte India",
-                    "job_description": "We are seeking a 3rd year engineering student for a Data Science role. Requirements: Hands-on experience building stock prediction systems, Machine Learning modeling, Neural Networks, TensorFlow, and Python scripting. Experience with dashboard tools like Tableau is a huge plus."
-                },
-                {
-                    "job_title": "Junior Data Analyst",
-                    "employer_name": "TCS Bangalore",
-                    "job_description": "Looking for fresh graduates with proficiency in Core Python, SQL databases, and Excel dashboards. Understanding of deep learning or NLP model deployment is good to have but not mandatory."
-                },
-                {
-                    "job_title": "Java Backend Developer",
-                    "employer_name": "Tech Mahindra",
-                    "job_description": "Hiring core software development engineers. Must have excellent command over Core Java, Spring Boot microservices, Hibernate, AWS cloud infrastructure architecture, and system integration patterns."
-                }
-            ]
-            return mock_jobs
-            
     except Exception as e:
         print(f"❌ Error connecting to network: {e}")
-        return []
+
+    # Mock fallback job directory (used when API key is missing or request fails)
+    mock_jobs = [
+        {
+            "job_title": "Data Science Intern",
+            "employer_name": "Deloitte India",
+            "job_description": "We are seeking a 3rd year engineering student for a Data Science role. Requirements: Hands-on experience building stock prediction systems, Machine Learning modeling, Neural Networks, TensorFlow, and Python scripting. Experience with dashboard tools like Tableau is a huge plus."
+        },
+        {
+            "job_title": "Junior Data Analyst",
+            "employer_name": "TCS Bangalore",
+            "job_description": "Looking for fresh graduates with proficiency in Core Python, SQL databases, and Excel dashboards. Understanding of deep learning or NLP model deployment is good to have but not mandatory."
+        },
+        {
+            "job_title": "Java Backend Developer",
+            "employer_name": "Tech Mahindra",
+            "job_description": "Hiring core software development engineers. Must have excellent command over Core Java, Spring Boot microservices, Hibernate, AWS cloud infrastructure architecture, and system integration patterns."
+        }
+    ]
+    return mock_jobs

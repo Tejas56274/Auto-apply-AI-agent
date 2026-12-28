@@ -1,5 +1,4 @@
 import os
-import time
 import PyPDF2
 import pandas as pd
 import plotly.express as px
@@ -106,7 +105,6 @@ if st.button("Fetch Role"):
                     "Apply_Link": job_url
                 })
                 
-                time.sleep(0.2)
                 ui_progress.progress((idx + 1) / total_scanned)
                 
             status_container.empty()
